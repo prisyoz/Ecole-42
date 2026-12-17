@@ -1,0 +1,176 @@
+ex00 - map => duplicate key value pairs
+ex01 - stack
+ex02
+- merge sort algo
+- (ford jognson algo)
+- vector, deque or list
+
+
+Initialize an empty Stack of integers
+
+For each token in the expression (using std::istringstream):
+    
+    IF the token is a Digit:
+        Check if the token is a single character (length == 1)
+        IF not single character -> Error: Number out of range
+        Push the number onto the Stack
+        
+    ELSE IF the token is an Operator (+, -, *, /):
+        Check if Stack has AT LEAST 2 elements
+        IF size < 2 -> Error: Malformed expression (e.g., "3 +")
+        
+        Pop Top Element (this is Operand B)
+        Pop Next Element (this is Operand A)
+        
+        Perform calculation: Result = Operand A [Operator] Operand B
+        Push Result back onto the Stack
+        
+    ELSE:
+        Error: Invalid token (e.g., letters, brackets, symbols)
+
+// --- Final Evaluation Check ---
+IF Stack size is EXACTLY 1:
+    The remaining number is your final answer! Print it.
+ELSE:
+    Error: Too many numbers left over (e.g., "3 4 5 +")
+
+
+# Basic operations
+./RPN "3 4 +"        # 7
+./RPN "9 3 -"        # 6
+./RPN "3 4 *"        # 12
+./RPN "8 2 /"        # 4
+
+# Chained operations
+./RPN "3 4 + 2 *"    # 14
+./RPN "8 9 * 9 - 9 - 9 - 4 - 1 +"  # 42
+./RPN "7 7 * 7 -"    # 42
+
+# Negative results
+./RPN "3 9 -"        # -6
+./RPN "1 9 -"        # -8
+
+# Zero results
+./RPN "3 3 -"        # 0
+./RPN "0 5 *"        # 0
+
+# Division by zero
+./RPN "5 0 /"        # Error
+
+# Not enough operands
+./RPN "1 +"          # Error
+./RPN "+"            # Error
+
+# Too many operands
+./RPN "1 2 3"        # Error
+
+# Invalid token
+./RPN "abc"          # Error
+./RPN "1 2 a +"      # Error
+./RPN "1 2 +"        # 3 — but "1 2 + +" would Error
+
+# Multi digit numbers (should Error — subject says single digits only)
+./RPN "10 2 +"       # Error
+
+# Empty input
+./RPN ""             # Error
+
+# Single number
+./RPN "5"            # Error — need at least 2 operands and 1 operator
+
+# Whitespace only
+./RPN "   "          # Error
+
+
+
+#include <vector>
+#include <algorithm>
+#include <iostream>
+
+template <typename T>
+void fordJohnson(T &arr)
+{
+    // Base Case: If the container has 1 or 0 elements, it's already sorted
+    if (arr.size() <= 1)
+        return;
+
+    // 1. Extract the Main Straggler at THIS recursive level
+    bool has_straggler = (arr.size() % 2 != 0);
+    typename T::value_type straggler = typename T::value_type();
+    if (has_straggler)
+    {
+        straggler = arr.back();
+        arr.pop_back();
+    }
+
+    T winner;
+    T loser;
+
+    // 2. The Pairing Loop
+    for (size_t i = 0; i < arr.size(); i += 2)
+    {
+        if (arr[i] > arr[i + 1])
+        {
+            winner.push_back(arr[i]);
+            loser.push_back(arr[i + 1]);
+        }
+        else
+        {
+            winner.push_back(arr[i + 1]);
+            loser.push_back(arr[i]);
+        }
+    }
+
+    // 3. STRICT RECURSION: Only pass the winners down!
+    // 'loser' and 'straggler' stay frozen on this stack frame.
+    fordJohnson(winner);
+
+	if (DEBUG)
+		debugging(straggler, winner, loser);
+
+    // =============================================================
+    // PHASE 2: UNWINDING (Insertion)
+    // At this point, 'winner' is perfectly sorted.
+    // =============================================================
+
+    // 4. Automatically insert b_1 (loser[0]) at the front of the winners
+    if (!loser.empty())
+    {
+        winner.insert(winner.begin(), loser[0]);
+    }
+
+    // 5. Generate Jacobsthal order to insert the remaining losers
+    size_t loser_size = loser.size();
+    if (loser_size > 1)
+    {
+        std::vector<size_t> jacob;
+        jacob.push_back(0);
+        jacob.push_back(1);
+        while (jacob.back() < loser_size)
+            jacob.push_back(jacob[jacob.size() - 2] + 2 * jacob[jacob.size() - 1]);
+
+        // Insert losers back into the sorted winner chain
+        for (size_t n = 2; n < jacob.size(); n++)
+        {
+            size_t end = std::min(jacob[n], loser_size);
+            size_t start = jacob[n - 1];
+            for (size_t k = end; k > start; k--)
+            {
+                typename T::iterator pos = std::lower_bound(winner.begin(), winner.end(), loser[k - 1]);
+                winner.insert(pos, loser[k - 1]);
+            }
+        }
+    }
+
+// 0 1 1 3 5 11 21 43 85
+    // 6. NOW handle the straggler that belonged to THIS level!
+    // Because it sat safely on this stack frame, it never got lost.
+    if (has_straggler)
+    {
+        typename T::iterator pos = std::lower_bound(winner.begin(), winner.end(), straggler);
+        winner.insert(pos, straggler);
+    }
+
+    // 7. Overwrite the original container reference with our fully built chain
+    arr = winner;
+}
